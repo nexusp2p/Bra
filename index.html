@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VTU MASTER PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        #toast { visibility: hidden; min-width: 280px; background: #0f172a; color: #fff; text-align: center; border-radius: 12px; padding: 16px; position: fixed; z-index: 9999; left: 50%; transform: translateX(-50%); top: 30px; font-weight: 700; transition: 0.4s; }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        .spinner { border: 2px solid #f3f3f3; border-top: 2px solid #3b82f6; border-radius: 50%; width: 18px; height: 18px; animation: spin 1s linear infinite; display: none; }
+        .loading .spinner { display: inline-block; }
+        .hidden { display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans">
+    <div id="toast"></div>
+
+    <div id="maintenance-ui" class="hidden min-h-screen flex flex-col items-center justify-center p-6 text-center bg-white">
+        <i class="fas fa-tools text-7xl text-orange-500 mb-6"></i>
+        <h1 class="text-3xl font-black text-slate-800 uppercase italic">Maintenance Mode</h1>
+        <p class="text-slate-500 mt-2 max-w-xs">Our engineers are working on something big. Check back in a few minutes!</p>
+    </div>
+
+    <div id="auth-ui" class="min-h-screen flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-md p-8 rounded-[2.5rem] shadow-2xl border border-slate-100">
+            <h1 class="text-4xl font-black text-blue-600 text-center mb-10 italic">VTU MASTER</h1>
+            
+            <div id="v-login" class="space-y-4">
+                <input id="l-email" placeholder="Email Address" class="w-full p-4 border rounded-2xl bg-slate-50 outline-none">
+                <div class="relative">
+                    <input id="l-pass" type="password" placeholder="Password" class="w-full p-4 border rounded-2xl bg-slate-50 outline-none">
+                    <i onclick="togglePass('l-pass', this)" class="fas fa-eye absolute right-4 top-5 text-slate-400 cursor-pointer"></i>
+                </div>
+                <button onclick="apiCall('login', this)" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold flex justify-center items-center gap-2">
+                    <span class="btn-text">SIGN IN</span><div class="spinner"></div>
+                </button>
+                <div class="flex justify-between text-[11px] font-bold text-blue-600 uppercase">
+                    <span onclick="showV('reg')" class="cursor-pointer">Register</span>
+                    <span onclick="showV('forgot')" class="text-red-500 cursor-pointer">Forgot?</span>
+                </div>
+            </div>
+
+            <div id="v-reg" class="hidden space-y-4">
+                <input id="r-email" placeholder="Email Address" class="w-full p-4 border rounded-2xl bg-slate-50">
+                <div class="relative">
+                    <input id="r-pass" type="password" placeholder="Password" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <i onclick="togglePass('r-pass', this)" class="fas fa-eye absolute right-4 top-5 text-slate-400 cursor-pointer"></i>
+                </div>
+                <input id="r-ans" placeholder="Pet Name? (Recovery)" class="w-full p-4 border rounded-2xl bg-slate-50">
+                <button onclick="apiCall('register', this)" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold flex justify-center items-center gap-2">
+                    <span class="btn-text">CREATE ACCOUNT</span><div class="spinner"></div>
+                </button>
+                <p onclick="showV('login')" class="text-center text-[10px] font-bold text-slate-400 cursor-pointer">BACK TO LOGIN</p>
+            </div>
+            
+            <div id="v-forgot" class="hidden space-y-4">
+                <input id="f-email" placeholder="Email Address" class="w-full p-4 border rounded-2xl">
+                <input id="f-ans" placeholder="Pet Name?" class="w-full p-4 border rounded-2xl">
+                <button onclick="apiCall('recover', this)" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold flex justify-center items-center gap-2">
+                    <span class="btn-text">RECOVER PASSWORD</span><div class="spinner"></div>
+                </button>
+                <div id="pass-display" class="hidden p-4 bg-blue-50 border rounded-2xl text-center"><h2 id="found-password" class="text-xl font-bold text-blue-700"></h2></div>
+                <p onclick="showV('login')" class="text-center text-[10px] font-bold text-blue-600 cursor-pointer">BACK</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-ui" class="hidden min-h-screen pb-20">
+        <nav class="bg-blue-600 text-white p-8 rounded-b-[3rem] shadow-xl flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h2 id="u-display-email" class="font-bold text-sm">...</h2>
+                <button onclick="location.reload()" class="bg-white/20 p-2 rounded-lg text-xs">Logout</button>
+            </div>
+            <div class="bg-white text-blue-600 p-8 rounded-[2.5rem] shadow-lg">
+                <p class="text-[10px] font-black uppercase opacity-60">Your Balance</p>
+                <h1 class="text-5xl font-black italic tracking-tighter">₦<span id="u-balance">0.00</span></h1>
+            </div>
+        </nav>
+
+        <div class="p-6 space-y-6">
+            <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border">
+                <div class="flex gap-2 mb-4">
+                    <button onclick="toggleFund('pay')" id="btn-pay" class="flex-1 py-3 rounded-xl bg-blue-600 text-white text-[11px] font-bold">PAYSTACK</button>
+                    <button onclick="toggleFund('bank')" id="btn-bank" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-bold">BANK TRANSFER</button>
+                </div>
+                <div id="paystack-ui">
+                    <input id="pay-amt" type="number" placeholder="Amount (₦)" class="w-full p-4 border rounded-2xl mb-3 bg-slate-50 outline-none">
+                    <button onclick="payWithPaystack()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black">CONTINUE</button>
+                </div>
+                <div id="bank-ui" class="hidden bg-slate-50 p-5 rounded-3xl border-2 border-dashed border-blue-200">
+                    <h4 id="u-bank-name" class="font-black text-lg text-blue-600">...</h4>
+                    <p id="u-bank-num" class="text-2xl font-bold tracking-widest text-slate-800 my-1">...</p>
+                    <p id="u-bank-holder" class="text-[10px] text-slate-500 mb-4 uppercase font-bold">...</p>
+                    <p class="text-[11px] text-orange-700 font-bold bg-orange-100 p-3 rounded-xl mb-3">Notice: To fund with bank transfer ₦<span id="u-bank-charge">0</span> will be charged.</p>
+                    <button onclick="sendProof()" class="w-full bg-green-500 text-white py-4 rounded-2xl font-bold text-xs"><i class="fab fa-whatsapp"></i> SEND PROOF TO ADMIN</button>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border">
+                <h3 class="font-black text-blue-600 text-xs mb-4 uppercase italic">Purchase Data</h3>
+                <select id="buy-plan" class="w-full p-4 border rounded-2xl mb-3 bg-slate-50 outline-none"></select>
+                <input id="buy-num" placeholder="Recipient Phone Number" class="w-full p-4 border rounded-2xl mb-4 bg-slate-50 outline-none">
+                <button onclick="apiCall('buyData', this)" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-black">BUY DATA</button>
+            </div>
+
+            <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border">
+                <h3 class="font-black text-[10px] mb-4 uppercase italic text-slate-400 tracking-widest">Recent Activity</h3>
+                <div id="history-table" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-ui" class="hidden min-h-screen p-6 bg-slate-50">
+        <div class="bg-slate-900 text-white p-8 rounded-[3rem] mb-8 flex justify-between items-center shadow-2xl">
+            <h2 class="font-black italic">ADMIN CORE</h2>
+            <div class="flex items-center gap-3">
+                <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Maintenance</span>
+                <button id="maint-btn" onclick="toggleMaint()" class="bg-red-500 px-4 py-1 rounded-full text-[10px] font-bold">OFF</button>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border">
+                <h4 class="font-black text-blue-600 mb-6 text-xs uppercase italic">Dynamic Bank & Charges</h4>
+                <div class="space-y-3">
+                    <input id="adm-bank-name" placeholder="Bank Name" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-bank-num" placeholder="Account Number" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-bank-holder" placeholder="Account Holder" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-bank-charge" placeholder="Transfer Charge (₦)" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-bank-wa" placeholder="WhatsApp Number (234...)" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <button onclick="apiCall('updateSettings', this)" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold flex justify-center"><span class="btn-text">SAVE GLOBAL SETTINGS</span><div class="spinner"></div></button>
+                </div>
+            </div>
+
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border">
+                <h4 class="font-black text-orange-500 mb-6 text-xs uppercase italic">Network & Price Setup</h4>
+                <div class="space-y-3">
+                    <select id="adm-p-net" class="w-full p-4 border rounded-2xl bg-slate-50"><option>MTN</option><option>GLO</option><option>AIRTEL</option></select>
+                    <input id="adm-p-name" placeholder="Plan (e.g 1GB SME)" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-p-price" placeholder="Price To Charge User (₦)" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <input id="adm-p-id" placeholder="SMEData Plan ID" class="w-full p-4 border rounded-2xl bg-slate-50">
+                    <button onclick="apiCall('addPrice', this)" class="w-full bg-orange-500 text-white py-4 rounded-2xl font-bold flex justify-center"><span class="btn-text">ADD NETWORK PLAN</span><div class="spinner"></div></button>
+                </div>
+            </div>
+
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border lg:col-span-2">
+                <h4 class="font-black text-green-600 mb-6 text-xs uppercase italic">User Wallet Management</h4>
+                <div class="flex flex-col md:flex-row gap-4 mb-4">
+                    <div class="flex-1 flex gap-2">
+                        <input id="adm-f-email" placeholder="Search User Email..." class="flex-1 p-4 border rounded-2xl bg-slate-50">
+                        <button onclick="apiCall('searchUser', this)" class="bg-slate-800 text-white px-6 rounded-2xl"><i class="fas fa-search"></i></button>
+                    </div>
+                    <input id="adm-f-amt" placeholder="Amount to Add (₦)" class="flex-1 p-4 border rounded-2xl">
+                    <button onclick="apiCall('manualFund', this)" class="bg-blue-600 text-white px-10 py-4 rounded-2xl font-bold flex justify-center items-center"><span class="btn-text">CREDIT</span><div class="spinner"></div></button>
+                </div>
+                <div id="search-res" class="hidden p-4 bg-blue-50 text-xs font-bold rounded-2xl text-blue-700 text-center">Found User Balance: ₦<span id="found-bal">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="receipt-box" class="fixed -left-[9999px] bg-white p-10 w-[450px] border-2">
+        <div class="text-center border-b pb-6">
+            <h1 class="text-4xl font-black text-blue-600 italic">VTU MASTER</h1>
+            <p class="text-[9px] font-bold text-slate-400 tracking-widest uppercase mt-2">Transaction Receipt</p>
+        </div>
+        <div class="py-10 space-y-5 text-sm font-bold">
+            <div class="flex justify-between"><span>REF:</span><span id="r-ref" class="text-slate-500"></span></div>
+            <div class="flex justify-between"><span>SERVICE:</span><span id="r-type"></span></div>
+            <div class="flex justify-between"><span>AMOUNT:</span><span id="r-amt"></span></div>
+            <div class="flex justify-between text-green-600"><span>STATUS:</span><span>SUCCESSFUL</span></div>
+        </div>
+        <div class="border-t pt-6 text-center text-[10px] font-bold text-slate-300 uppercase">Automated Receipt - Thank you!</div>
+    </div>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbz64d7ED-71lwmIIbynC8uuyxc56hllMrmolPuq-CPiFMrfqsLvM9zERjLxRU0JLYOU/exec";
+        let SETTINGS = {};
+
+        function togglePass(id, icon) {
+            const el = document.getElementById(id);
+            el.type = el.type === 'password' ? 'text' : 'password';
+            icon.classList.toggle('fa-eye-slash');
+        }
+
+        function toggleFund(type) {
+            document.getElementById('paystack-ui').classList.toggle('hidden', type === 'bank');
+            document.getElementById('bank-ui').classList.toggle('hidden', type === 'pay');
+            document.getElementById('btn-pay').className = type==='pay' ? 'flex-1 py-3 rounded-xl bg-blue-600 text-white text-[11px] font-bold' : 'flex-1 py-3 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-bold';
+            document.getElementById('btn-bank').className = type==='bank' ? 'flex-1 py-3 rounded-xl bg-blue-600 text-white text-[11px] font-bold' : 'flex-1 py-3 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-bold';
+        }
+
+        async function apiCall(type, btn) {
+            if(btn) btn.classList.add('loading');
+            let body = { action: type, adminEmail: "ibrahimonline84@gmail.com", adminPass: "12345" };
+            
+            if(type==='login'){ body.email=document.getElementById('l-email').value; body.password=document.getElementById('l-pass').value; }
+            if(type==='register'){ body.email=document.getElementById('r-email').value; body.password=document.getElementById('r-pass').value; body.question="Pet"; body.answer=document.getElementById('r-ans').value; }
+            if(type==='toggleMaintenance'){ body.status = document.getElementById('maint-btn').innerText === 'OFF' ? 'ON' : 'OFF'; }
+            if(type==='updateSettings'){
+                body.bank=document.getElementById('adm-bank-name').value; body.number=document.getElementById('adm-bank-num').value;
+                body.holder=document.getElementById('adm-bank-holder').value; body.charge=document.getElementById('adm-bank-charge').value;
+                body.whatsapp=document.getElementById('adm-bank-wa').value;
+            }
+            if(type==='addPrice'){ body.network=document.getElementById('adm-p-net').value; body.planName=document.getElementById('adm-p-name').value; body.price=document.getElementById('adm-p-price').value; body.planID=document.getElementById('adm-p-id').value; }
+            if(type==='searchUser'){ body.target=document.getElementById('adm-f-email').value; }
+            if(type==='manualFund'){ body.targetEmail=document.getElementById('adm-f-email').value; body.amount=document.getElementById('adm-f-amt').value; }
+            if(type==='getHistory'){ body.email=document.getElementById('u-display-email').innerText; }
+
+            try {
+                const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) });
+                const data = await res.json();
+                
+                if(data.status === 'maintenance') { showV('maintenance-ui'); }
+                else if(data.status === 'success') {
+                    if(type === 'login') {
+                        if(data.role === 'admin') { showV('admin-ui'); loadSettings(); loadPrices(); }
+                        else { document.getElementById('u-display-email').innerText = data.data.email; document.getElementById('u-balance').innerText = data.data.balance; showV('user-ui'); loadSettings(); loadPrices(); apiCall('getHistory', null); }
+                    } else if(type === 'searchUser') {
+                        document.getElementById('search-res').classList.remove('hidden');
+                        document.getElementById('found-bal').innerText = data.balance;
+                    } else if(type === 'getHistory') {
+                        document.getElementById('history-table').innerHTML = data.data.map(tx => `
+                            <div class="bg-slate-50 p-4 rounded-2xl flex justify-between items-center border border-slate-100">
+                                <div><p class="font-black text-[10px] uppercase text-blue-600">${tx[2]}</p><p class="text-xs font-bold">₦${tx[3]}</p></div>
+                                <button onclick="genReceipt('${tx[5]}','${tx[2]}','${tx[3]}')" class="text-blue-600 bg-white shadow-sm p-2 rounded-lg"><i class="fas fa-file-invoice"></i></button>
+                            </div>
+                        `).join('');
+                    } else notify(data.msg || "Operation Successful!", "#059669");
+                } else notify(data.msg, "#dc2626");
+            } catch(e) { notify("Network Error"); }
+            if(btn) btn.classList.remove('loading');
+        }
+
+        async function loadSettings() {
+            const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({action:'getSettings'}) });
+            const json = await res.json();
+            SETTINGS = json.data;
+            // Admin pre-fill
+            document.getElementById('adm-bank-name').value = SETTINGS.bank;
+            document.getElementById('adm-bank-num').value = SETTINGS.number;
+            document.getElementById('adm-bank-holder').value = SETTINGS.holder;
+            document.getElementById('adm-bank-charge').value = SETTINGS.charge;
+            document.getElementById('adm-bank-wa').value = SETTINGS.whatsapp;
+            document.getElementById('maint-btn').innerText = SETTINGS.maintenance;
+            document.getElementById('maint-btn').className = SETTINGS.maintenance === 'ON' ? 'bg-green-500 px-4 py-1 rounded-full text-[10px] font-bold' : 'bg-red-500 px-4 py-1 rounded-full text-[10px] font-bold';
+            // User view
+            if(document.getElementById('u-bank-name')){
+                document.getElementById('u-bank-name').innerText = SETTINGS.bank;
+                document.getElementById('u-bank-num').innerText = SETTINGS.number;
+                document.getElementById('u-bank-holder').innerText = SETTINGS.holder;
+                document.getElementById('u-bank-charge').innerText = SETTINGS.charge;
+            }
+        }
+
+        async function loadPrices() {
+            const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({action:'getPrices'}) });
+            const json = await res.json();
+            const select = document.getElementById('buy-plan');
+            if(select) select.innerHTML = json.data.map(p => `<option value="${p[3]}">${p[0]} - ${p[1]} (₦${p[2]})</option>`).join('');
+        }
+
+        function toggleMaint() { apiCall('toggleMaintenance', null); }
+        function sendProof() { window.open(`https://wa.me/${SETTINGS.whatsapp}?text=I just made a bank transfer payment. Please fund my wallet.`); }
+        function showV(v) { ['auth-ui','user-ui','admin-ui','maintenance-ui'].forEach(id=> document.getElementById(id).classList.add('hidden')); document.getElementById(v).classList.remove('hidden'); }
+        function notify(m, c="#0f172a") { const t = document.getElementById('toast'); t.innerText = m; t.style.background = c; t.className = "show"; setTimeout(()=>t.className="", 3000); }
+
+        async function genReceipt(ref, type, amt) {
+            document.getElementById('r-ref').innerText = ref;
+            document.getElementById('r-type').innerText = type;
+            document.getElementById('r-amt').innerText = "₦" + amt;
+            const canvas = await html2canvas(document.getElementById('receipt-box'));
+            const link = document.createElement('a'); link.download = 'VTU_Receipt.png'; link.href = canvas.toDataURL(); link.click();
+        }
+    </script>
+</body>
+</html>
